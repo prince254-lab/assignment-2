@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Weather Dashboard Pro</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+:root {
+    --bg: linear-gradient(135deg,#0f2027,#203a43,#2c5364);
+    --text: #ffffff;
+    --card: rgba(255,255,255,0.08);
+    --border: rgba(255,255,255,0.15);
+    --accent: #4fc3f7;
+}
+
+body.light {
+    --bg: linear-gradient(135deg,#e6ecf0,#f5f7fa);
+    --text: #222;
+    --card: rgba(255,255,255,0.9);
+    --border: rgba(0,0,0,0.08);
+}
+
+*{margin:0;padding:0;box-sizing:border-box;}
+
+body {
+    font-family: 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height:100vh;
+    padding:20px;
+    transition:0.4s;
+    overflow-x:hidden;
+}
+
+/* subtle moving overlay */
+body::before {
+    content:"";
+    position:fixed;
+    width:200%;
+    height:200%;
+    background: radial-gradient(circle, rgba(255,255,255,0.04), transparent);
+    animation: moveBg 18s linear infinite;
+    z-index:-1;
+}
+
+@keyframes moveBg {
+    0%{transform:translate(0,0)}
+    50%{transform:translate(-60px,-60px)}
+    100%{transform:translate(0,0)}
+}
+
+/* layout */
+.container {
+    max-width:1200px;
+    margin:auto;
+}
+
+h1 {
+    text-align:center;
+    margin-bottom:25px;
+    font-weight:500;
+}
+
+/* toggle */
+.toggle {
+    position:fixed;
+    top:20px;
+    right:20px;
+    padding:10px 16px;
+    border-radius:25px;
+    background: var(--card);
+    backdrop-filter: blur(10px);
+    cursor:pointer;
+    border:1px solid var(--border);
+}
+
+/* grid */
+.dashboard {
+    display:flex;
+    gap:20px;
+    flex-wrap:wrap;
+}
+
+/* cards */
+.card {
+    flex:1;
+    min-width:320px;
+    padding:20px;
+    border-radius:18px;
+    background: var(--card);
+    backdrop-filter: blur(12px);
+    border:1px solid var(--border);
+    transition:0.3s;
+}
+
+.card:hover {
+    transform:translateY(-5px);
+    border-color: var(--accent);
+}
+
+/* input */
+input {
+    width:100%;
+    padding:12px 15px;
+    border-radius:25px;
+    border:none;
+    outline:none;
+    margin-bottom:10px;
+    font-size:15px;
+}
+
+/* button */
+button {
+    width:100%;
+    padding:12px;
+    border:none;
+    border-radius:25px;
+    background: var(--accent);
+    color:white;
+    font-weight:600;
+    cursor:pointer;
+    transition:0.2s;
+}
+
+button:hover {
+    transform:scale(1.03);
+}
+
+/* weather */
+.weather-item {
+    display:flex;
+    justify-content:space-between;
+    padding:10px 0;
+    border-bottom:1px solid var(--border);
+}
+
+/* history */
+.history button {
+    margin:5px;
+    padding:6px 12px;
+    border-radius:15px;
+    border:none;
+    background: var(--card);
+    cursor:pointer;
+}
+
+/* mobile */
+@media(max-width:700px){
+    .dashboard{flex-direction:column;}
+}
+</style>
+</head>
+
+<body>
+
+<div class="toggle" onclick="toggleMode()">🌗 Mode</div>
+
+<div class="container">
+    <h1> ⛅Weather Dashboard</h1>
+
+    <div class="dashboard">
+
+        <div class="card">
+            <h3>🔍 Search City</h3>
+            <input id="cityInput" placeholder="Enter city...">
+            <button onclick="search()">Get Weather</button>
+
+            <h4 style="margin-top:15px;">Recent</h4>
+            <div class="history" id="history"></div>
+        </div>
+
+        <div class="card">
+            <h3>🌡 Weather Info</h3>
+            <div id="weather"></div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+const API_KEY = "535c2ec74b2114c4677661b44bc904af";
+
+const weatherBox = document.getElementById("weather");
+const historyBox = document.getElementById("history");
+
+let history = JSON.parse(localStorage.getItem("hist")) || [];
+
+/* toggle */
+function toggleMode(){
+    document.body.classList.toggle("light");
+    localStorage.setItem("mode", document.body.classList.contains("light") ? "light":"dark");
+}
+
+/* load mode */
+if(localStorage.getItem("mode")==="light"){
+    document.body.classList.add("light");
+}
+
+async function getWeather(city){
+    const res = await fetch(`https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${API_KEY}&units=metric`);
+    if(!res.ok) throw new Error("City not found");
+    return await res.json();
+}
+
+function render(data){
+    weatherBox.innerHTML = `
+        <div class="weather-item"><span>📍 City</span><span>${data.name}</span></div>
+        <div class="weather-item"><span>🌡 Temp</span><span>${data.main.temp}°C</span></div>
+        <div class="weather-item"><span>☁ Condition</span><span>${data.weather[0].main}</span></div>
+        <div class="weather-item"><span>💧 Humidity</span><span>${data.main.humidity}%</span></div>
+        <div class="weather-item"><span>💨 Wind</span><span>${data.wind.speed} m/s</span></div>
+    `;
+}
+
+function save(city){
+    if(!history.includes(city)){
+        history.unshift(city);
+        history = history.slice(0,5);
+        localStorage.setItem("hist",JSON.stringify(history));
+    }
+    showHistory();
+}
+
+function showHistory(){
+    historyBox.innerHTML="";
+    history.forEach(c=>{
+        historyBox.innerHTML += `<button onclick="search('${c}')">${c}</button>`;
+    });
+}
+
+async function search(city){
+    const c = city || cityInput.value;
+    if(!c) return;
+
+    weatherBox.innerHTML="Loading...";
+    try{
+        const data = await getWeather(c);
+        render(data);
+        save(data.name);
+    }catch{
+        weatherBox.innerHTML="❌ Error";
+    }
+}
+
+cityInput.addEventListener("keydown",(e)=>{
+    if(e.key==="Enter") search();
+});
+
+showHistory();
+</script>
+
+</body>
+</html>
